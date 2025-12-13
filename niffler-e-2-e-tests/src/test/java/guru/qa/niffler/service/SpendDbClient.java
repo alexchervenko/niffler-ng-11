@@ -126,14 +126,12 @@ public class SpendDbClient implements SpendClient {
           """
               SELECT * FROM "category" WHERE "name" = ? AND "username" = ?
               """,
-          (rs, rowNum) -> {
-            return new CategoryJson(
-                (UUID) rs.getObject("id"),
-                rs.getString("name"),
-                rs.getString("username"),
-                rs.getBoolean("archived")
-            );
-          },
+          (rs, rowNum) -> new CategoryJson(
+              (UUID) rs.getObject("id"),
+              rs.getString("name"),
+              rs.getString("username"),
+              rs.getBoolean("archived")
+          ),
           name,
           username
       ));

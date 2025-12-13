@@ -2,15 +2,15 @@ package guru.qa.niffler.config;
 
 public interface Config {
 
-  static Config getInstance() {
-    return LocalConfig.INSTANCE;
-  }
+    static Config getInstance() {
+        return LocalConfig.INSTANCE;
+    }
 
-  String frontUrl();
+    String frontUrl();
 
-  String spendJdbcUrl();
+    String spendJdbcUrl();
 
-  String dbUsername();
+    String dbUsername();
 
-  String dbPassword();
+    String dbPassword();
 }
