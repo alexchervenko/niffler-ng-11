@@ -21,22 +21,38 @@ public class UserQueueExtension implements
         ParameterResolver {
     public static final ExtensionContext.Namespace NAMESPACE = ExtensionContext.Namespace.create(UserQueueExtension.class);
 
-    public record StaticUser(String username, String password, boolean empty) {
+    public record StaticUser(
+            String username,
+            String password,
+            String friend,
+            String income,
+            String outcome
+    ) {
     }
 
     private static final Queue<StaticUser> EMPTY_USERS = new ConcurrentLinkedQueue<>();
-    private static final Queue<StaticUser> NOT_EMPTY_USERS = new ConcurrentLinkedQueue<>();
+    private static final Queue<StaticUser> WITH_FRIEND_USERS = new ConcurrentLinkedQueue<>();
+    private static final Queue<StaticUser> WITH_INCOME_REQUESTS_USERS = new ConcurrentLinkedQueue<>();
+    private static final Queue<StaticUser> WITH_OUTCOME_REQUESTS_USERS = new ConcurrentLinkedQueue<>();
 
     static {
-        EMPTY_USERS.add(new StaticUser("whuman", "123456", true));
-        NOT_EMPTY_USERS.add(new StaticUser("topuser", "123456", false));
-        NOT_EMPTY_USERS.add(new StaticUser("whuman2", "123456", false));
+        EMPTY_USERS.add(new StaticUser("1user1", "123456", "", "", ""));
+        WITH_FRIEND_USERS.add(new StaticUser("2user2", "123456", "3user3", "", ""));
+        WITH_INCOME_REQUESTS_USERS.add(new StaticUser("4user4", "123456", "", "3user3", ""));
+        WITH_OUTCOME_REQUESTS_USERS.add(new StaticUser("3user3", "123456", "2user2", "", "4user4"));
     }
 
     @Target(ElementType.PARAMETER)
     @Retention(RetentionPolicy.RUNTIME)
     public @interface UserType {
-        boolean empty() default true;
+        Type value();
+
+        enum Type {
+            EMPTY,
+            WITH_FRIEND,
+            WITH_INCOME_REQUESTS,
+            WITH_OUTCOME_REQUESTS
+        }
     }
 
     @Override
@@ -45,13 +61,17 @@ public class UserQueueExtension implements
         for (java.lang.reflect.Parameter parameter : context.getRequiredTestMethod().getParameters()) {
             if (AnnotationSupport.isAnnotated(parameter, UserType.class)) {
                 UserType userType = parameter.getAnnotation(UserType.class);
+                UserType.Type type = userType.value();
                 Optional<StaticUser> user = Optional.empty();
                 StopWatch stopWatch = StopWatch.createStarted();
 
                 while (user.isEmpty() && stopWatch.getTime(TimeUnit.SECONDS) < 30) {
-                    user = userType.empty()
-                            ? Optional.ofNullable(EMPTY_USERS.poll())
-                            : Optional.ofNullable(NOT_EMPTY_USERS.poll());
+                    switch (type) {
+                        case EMPTY -> user = Optional.ofNullable(EMPTY_USERS.poll());
+                        case WITH_FRIEND -> user = Optional.ofNullable(WITH_FRIEND_USERS.poll());
+                        case WITH_INCOME_REQUESTS -> user = Optional.ofNullable(WITH_INCOME_REQUESTS_USERS.poll());
+                        case WITH_OUTCOME_REQUESTS -> user = Optional.ofNullable(WITH_OUTCOME_REQUESTS_USERS.poll());
+                    }
                 }
                 Allure.getLifecycle().updateTestCase(testCase -> testCase.setStart(new Date().getTime()));
 
@@ -75,10 +95,14 @@ public class UserQueueExtension implements
             StaticUser user = context.getStore(NAMESPACE).get("user_" + userCount++, StaticUser.class);
             if (user == null) break;
 
-            if (user.empty()) {
-                EMPTY_USERS.add(user);
+            if (!user.friend().isEmpty()) {
+                WITH_FRIEND_USERS.add(user);
+            } else if (!user.income().isEmpty()) {
+                WITH_INCOME_REQUESTS_USERS.add(user);
+            } else if (!user.outcome().isEmpty()) {
+                WITH_OUTCOME_REQUESTS_USERS.add(user);
             } else {
-                NOT_EMPTY_USERS.add(user);
+                EMPTY_USERS.add(user);
             }
         }
     }
