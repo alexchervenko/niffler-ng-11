@@ -13,4 +13,6 @@ public interface Config {
     String dbUsername();
 
     String dbPassword();
+
+    String ghUrl();
 }
